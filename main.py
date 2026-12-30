@@ -1,10 +1,13 @@
 import sys
 import random
+import time
+
+from pathlib import Path
 
 from PyQt6.QtWidgets import QApplication, QWidget
 from PyQt6.QtCore import Qt, QTimer, QRectF
 from PyQt6.QtGui import QPainter, QColor, QPixmap
-from pathlib import Path
+
 
 class CatchMeow(QWidget):
     def __init__(self):
@@ -22,12 +25,12 @@ class CatchMeow(QWidget):
         self.player_x = (self.width() - self.player_width) / 2
         self.player_speed = 10
 
-        # meow
+        # falling animals
 
         self.cats = []
         self.cat_size = 44
 
-        #load images
+        # load images
 
         assets = Path(__file__).resolve().parent / "assets"
 
@@ -35,24 +38,42 @@ class CatchMeow(QWidget):
         self.cat_image = QPixmap(str(assets / "cat.png"))
         self.floor_image = QPixmap(str(assets / "grass.png"))
         self.dog_image = QPixmap(str(assets / "dog.png"))
+
+        # result screen images
+
         self.victory_image = QPixmap(str(assets / "Victory.png"))
         self.lose_image = QPixmap(str(assets / "Lose.png"))
 
-        # score n controls
+        self.win_title_image = QPixmap(str(assets / "Win.png"))
+        self.lose_title_image = QPixmap(str(assets / "Lose!.png"))
+
+        self.cookie_image = QPixmap(str(assets / "CookieRating.png"))
+
+        # score and controls
 
         self.score = 0
         self.keys_pressed = set()
 
+        # game statistics
+
+        self.cats_caught = 0
+        self.dogs_caught = 0
+
+        self.start_time = time.time()
+        self.elapsed_time = 0
+
+        # game state
+
         self.game_over = False
         self.game_result = None
 
-        # upd timer
+        # update timer
 
         self.game_timer = QTimer(self)
         self.game_timer.timeout.connect(self.update_game)
         self.game_timer.start(16)
 
-        # obj spawn timer
+        # object spawn timer
 
         self.spawn_timer = QTimer(self)
         self.spawn_timer.timeout.connect(self.spawn_cat)
@@ -62,11 +83,7 @@ class CatchMeow(QWidget):
 
         # the big question.. cats or dogs...
 
-        kind = random.choices(
-            ["cat", "dog"],
-            weights=[4, 1],
-            k=1
-        )[0]
+        kind = random.choices(["cat", "dog"], weights=[4, 1], k=1)[0]
 
         x = random.randint(0, self.width() - self.cat_size)
         speed = random.randint(3, 4)
@@ -76,14 +93,17 @@ class CatchMeow(QWidget):
         angle = random.uniform(-10, 10)
         rotation_speed = random.uniform(-0.8, 0.8)
 
-        self.cats.append([
-            x, 
-            -self.cat_size, 
-            speed,
-            angle,
-            rotation_speed,
-            kind
-        ])
+        self.cats.append([x, -self.cat_size, speed, angle, rotation_speed, kind])
+
+    def end_game(self, result):
+
+        self.game_over = True
+        self.game_result = result
+
+        self.elapsed_time = time.time() - self.start_time
+
+        self.game_timer.stop()
+        self.spawn_timer.stop()
 
     def update_game(self):
 
@@ -100,11 +120,7 @@ class CatchMeow(QWidget):
 
         # stay inside
 
-        self.player_x = max(
-
-            0,
-            min(self.width() - self.player_width, self.player_x)
-        )
+        self.player_x = max(0, min(self.width() - self.player_width, self.player_x))
 
         player_rect = QRectF(
             self.player_x,
@@ -118,16 +134,11 @@ class CatchMeow(QWidget):
         remaining_cats = []
 
         for cat in self.cats:
+
             cat[1] += cat[2]
             cat[3] += cat[4]
 
-            cat_rect = QRectF(
-
-                cat[0],
-                cat[1],
-                self.cat_size,
-                self.cat_size
-            )
+            cat_rect = QRectF(cat[0], cat[1], self.cat_size, self.cat_size)
 
             if cat_rect.intersects(player_rect):
 
@@ -135,32 +146,23 @@ class CatchMeow(QWidget):
 
                 if cat[5] == "cat":
                     self.score += 1
+                    self.cats_caught += 1
 
                 elif cat[5] == "dog":
                     self.score -= 10
+                    self.dogs_caught += 1
 
-                #condition to lose
+                # condition to lose
 
                 if self.score < 0:
-                    self.game_over = True
-                    self.game_result = "lose"
-
-                    self.game_timer.stop()
-                    self.spawn_timer.stop()
-
+                    self.end_game("lose")
                     break
 
-                #condition to win
+                # condition to win
 
                 elif self.score >= 100:
-                    self.game_over = True
-                    self.game_result = "win"
-
-                    self.game_timer.stop()
-                    self.spawn_timer.stop()
-
+                    self.end_game("win")
                     break
-
 
             elif cat[1] < self.height():
                 remaining_cats.append(cat)
@@ -169,40 +171,164 @@ class CatchMeow(QWidget):
 
         self.update()
 
+    def draw_result_screen(self, painter):
+
+        # victory n lose screens
+
+        if self.game_result == "win":
+            title_image = self.win_title_image
+            grandma_image = self.victory_image
+            cookie_count = 5
+
+        else:
+            title_image = self.lose_title_image
+            grandma_image = self.lose_image
+            cookie_count = 0
+
+        # entire result thingy panel
+
+        panel_x = 30
+        panel_y = 35
+        panel_width = 740
+        panel_height = 430
+
+        painter.setPen(QColor("#30251D"))
+        painter.setBrush(QColor("#FFF0D2"))
+        painter.drawRect(panel_x, panel_y, panel_width, panel_height)
+
+        left_x = 65
+
+        #title
+
+        displayed_title = title_image.scaled(
+            350, 110,
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.FastTransformation
+        )
+
+        painter.drawPixmap(left_x, 65, displayed_title)
+
+        #stats heading
+
+        painter.setPen(QColor("#30251D"))
+        painter.drawText(left_x, 190, "YOUR STATISTICS")
+
+        # elasped time
+
+        total_seconds = int(self.elapsed_time)
+        minutes = total_seconds // 60
+        seconds = total_seconds % 60
+
+        formatted_time = f"{minutes:02}:{seconds:02}"
+
+        # stats
+
+        painter.drawText(left_x, 230, f"Cats caught: {self.cats_caught}")
+        painter.drawText(left_x, 265, f"Time taken: {formatted_time}")
+        painter.drawText(left_x, 300, f"Dogs caught: {self.dogs_caught}")
+
+        # cookie rating
+
+        painter.drawText(left_x, 350, "COOKIE RATING")
+
+        # cokie slots
+
+        cookie_size = 42
+        cookie_gap = 9
+        cookie_y = 375
+
+        displayed_cookie = self.cookie_image.scaled(
+            cookie_size, cookie_size,
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.FastTransformation
+        )
+
+        for i in range(5):
+
+            cookie_x = left_x + i * (cookie_size + cookie_gap)
+
+            if i < cookie_count:
+                painter.setOpacity(1.0)
+            else:
+                painter.setOpacity(0.22)
+
+            painter.drawPixmap(cookie_x, cookie_y, displayed_cookie)
+
+            painter.setOpacity(1.0)
+
+        # lets frame grandma
+
+        frame_x = 485
+        frame_y = 85
+        frame_width = 245
+        frame_height = 335
+
+        # frame background
+
+        painter.setPen(QColor("#30251D"))
+        painter.setBrush(QColor("#FFFFFF"))
+
+        painter.drawRect(
+            frame_x,
+            frame_y,
+            frame_width,
+            frame_height
+        )
+
+        # old lady inside the frame
+
+        displayed_grandma = grandma_image.scaled(
+            frame_width - 16,
+            frame_height - 16,
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.FastTransformation
+        )
+
+        # find centre and move image
+
+        image_x = frame_x + (frame_width - displayed_grandma.width()) // 2
+        image_y = frame_y + (frame_height - displayed_grandma.height()) // 2
+
+        painter.drawPixmap(image_x, image_y, displayed_grandma)
+
+        # outline for frame
+
+        painter.setPen(QColor("#30251D"))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+
+        painter.drawRect(frame_x, frame_y, frame_width, frame_height)
 
     def paintEvent(self, event):
+
         painter = QPainter(self)
 
         # background
 
         painter.fillRect(self.rect(), QColor("#87CEEB"))
 
-        # score
+        # scoreee
 
         painter.setPen(QColor("black"))
         painter.drawText(15, 30, f"Score: {self.score}")
 
-        # pixel art rendering
+        # pixel art renderin
 
-        painter.setRenderHint(
-            QPainter.RenderHint.SmoothPixmapTransform,
-            False
-        )
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, False)
 
-        # grass
+        # grass (not familiar with)
 
         floor_y = self.height() - self.floor_height
-
-        tile_width =  self.floor_image.width()
+        tile_width = self.floor_image.width()
 
         for x in range(0, self.width(), tile_width):
-                painter.drawPixmap(
-                    x,
-                    floor_y,
-                    tile_width,
-                    self.floor_height,
-                    self.floor_image
-                )
+
+            painter.drawPixmap(
+                x,
+                floor_y,
+                tile_width,
+                self.floor_height,
+                self.floor_image
+            )
 
         # player
 
@@ -214,76 +340,45 @@ class CatchMeow(QWidget):
             self.player_image
         )
 
-        # smooth images
-
-        painter.setRenderHint(
-            QPainter.RenderHint.SmoothPixmapTransform,
-            True
-        )
-
         # falling cats n dawgs
 
         for cat in self.cats:
 
-            #select animal
+            # select cat or dawg
 
             if cat[5] == "cat":
                 image = self.cat_image
-
             else:
                 image = self.dog_image
 
             painter.save()
 
-            #find centre and move rotation orgin
+            # find centre and move rotation orgin
 
             center_x = cat[0] + self.cat_size / 2
             center_y = cat[1] + self.cat_size / 2
 
             painter.translate(center_x, center_y)
 
-            # rotate image and draw
+            # rotating image and drawww
 
             painter.rotate(cat[3])
 
             half_size = self.cat_size // 2
 
-            painter.drawPixmap(
-                -half_size,
-                -half_size,
-                self.cat_size,
-                self.cat_size,
-                image
-            )
+            painter.drawPixmap(-half_size, -half_size, self.cat_size, self.cat_size, image)
 
             painter.restore()
 
-        #victory n lose screens
+        # results
 
         if self.game_over:
 
-            if self.game_result == "win":
-                result_image = self.victory_image
+            # keepping the pixel art sharp :)
 
-            else:
-                result_image = self.lose_image
+            painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, False)
 
-            if not result_image.isNull():
-
-                displayed_image = result_image.scaled(
-                    self.size(),
-                    Qt.AspectRatioMode.KeepAspectRatio,
-                    Qt.TransformationMode.SmoothTransformation
-                )
-
-                x = (self.width() - displayed_image.width()) // 2
-                y = (self.height() - displayed_image.height()) // 2
-
-                painter.drawPixmap(
-                    x,
-                    y,
-                    displayed_image
-                )
+            self.draw_result_screen(painter)
 
     def keyPressEvent(self, event):
         self.keys_pressed.add(event.key())
