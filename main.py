@@ -3,12 +3,12 @@ import sys
 
 from PyQt6.QtWidgets import QApplication
 
-from game.game import CatchMeow
+from game.screens import MainMenu
 
 
 app = QApplication(sys.argv)
 
-game = CatchMeow()
-game.show()
+menu = MainMenu()
+menu.show()
 
 sys.exit(app.exec())
