@@ -39,18 +39,33 @@ class CatchMeow(QWidget):
 
         self.sounds = {}
         self.sound_output = {}
+        self.sound_busy = {}
+        self.sound_next = {}
 
         for sound in ["meow", "dogbark", "Victorysound", "losesfx1", "losesfx2", "losesfx3"]:
 
-            audio = QAudioOutput(self)
-            audio.setVolume(0.7)
+            self.sounds[sound] = []
+            self.sound_output[sound] = []
+            self.sound_busy[sound] = []
+            self.sound_next[sound] = 0
 
-            player = QMediaPlayer(self)
-            player.setAudioOutput(audio)
-            player.setSource(QUrl.fromLocalFile(str(assets / f"{sound}.mp3")))
+            for i in range(4):
+                
+                audio = QAudioOutput(self)
+                audio.setVolume(0.7)
 
-            self.sounds[sound] = player
-            self.sound_output[sound] = audio
+                player = QMediaPlayer(self)
+                player.setAudioOutput(audio)
+                player.setSource(QUrl.fromLocalFile(str(assets / f"{sound}.mp3")))
+
+                player.playbackStateChanged.connect(
+                    lambda state, sound=sound, i=i: self.sound_state_changes(sound, i , state)
+                )
+
+                self.sounds[sound].append(player)
+                self.sound_output[sound].append(audio)
+                self.sound_busy[sound].append(False)
+                
 
         self.player_image = QPixmap(str(assets / "jeffrey.png"))
         self.cat_image = QPixmap(str(assets / "cat.png"))
@@ -138,13 +153,28 @@ class CatchMeow(QWidget):
         self.spawn_timer.timeout.connect(self.spawn_cat)
         self.spawn_timer.start(900)
 
+    def sound_state_changes(self, sound, index, state):
+
+        self.sound_busy[sound][index] = state == QMediaPlayer.PlaybackState.PlayingState
+   
     def play_sound(self, sound):
 
-        player = self.sounds[sound]
+        players = self.sounds[sound]
 
-        player.stop()
-        player.setPosition(0)
-        player.play()
+        for i in range(len(players)):
+
+            index = (self.sound_next[sound] + i) % len(players)
+
+            if not self.sound_busy[sound][index]:
+
+                self.sound_busy[sound][index] = True
+
+                player = players[index]
+                player.setPosition(0)
+                player.play()
+
+                self.sound_next[sound] = (index + 1) % len(players)
+                return
 
     def spawn_cat(self):
 
