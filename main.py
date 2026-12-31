@@ -4,7 +4,7 @@ import time
 
 from pathlib import Path
 
-from PyQt6.QtWidgets import QApplication, QWidget
+from PyQt6.QtWidgets import QApplication, QWidget, QPushButton
 from PyQt6.QtCore import Qt, QTimer, QRectF
 from PyQt6.QtGui import QPainter, QColor, QPixmap
 
@@ -66,6 +66,47 @@ class CatchMeow(QWidget):
 
         self.game_over = False
         self.game_result = None
+        self.win_condition = True
+
+        #buttonss
+
+        self.retry_button = QPushButton("retry", self)
+        self.retry_button.setGeometry(65, 425, 150, 32)
+        self.retry_button.clicked.connect(self.retry_game)
+        self.retry_button.hide()
+
+        self.continue_button = QPushButton("continue", self)
+        self.continue_button.setGeometry(65, 425, 150, 32)
+        self.continue_button.clicked.connect(self.continue_game)
+        self.continue_button.hide()
+
+        self.exit_button = QPushButton("exit", self)
+        self.exit_button.setGeometry(250, 425, 100, 32)
+        self.exit_button.clicked.connect(QApplication.quit)
+        self.exit_button.hide()
+
+        #make butons loook gud
+
+        button_style = """
+
+            QPushButton {
+                background-color: #8B5E3C;
+                color: #FFF0D2;
+                border: 3px solid #30251D;
+                border-radius: 4px;
+                font-size: 14px;
+                font-weight: bold;
+
+            }
+
+            QPushButton:hover {
+                color: #ffdd99;
+            }
+        """
+
+        self.retry_button.setStyleSheet(button_style)
+        self.continue_button.setStyleSheet(button_style)
+        self.exit_button.setStyleSheet(button_style)
 
         # update timer
 
@@ -104,6 +145,66 @@ class CatchMeow(QWidget):
 
         self.game_timer.stop()
         self.spawn_timer.stop()
+
+        #show butons
+
+        self.retry_button.hide()
+        self.continue_button.hide()
+
+        if result == "lose":
+            self.retry_button.show()
+        else:
+            self.continue_button.show()
+
+        self.exit_button.show()
+
+    def retry_game(self):
+
+        self.score = 0
+        self.cats = []
+        self.player_x = (self.width() - self.player_width) / 2
+
+        self.cats_caught = 0
+        self.dogs_caught = 0
+
+        self.start_time = time.time()
+        self.elapsed_time = 0
+
+        self.game_over = False
+        self.game_result = None
+        self.win_condition = True
+
+        self.retry_button.hide()
+        self.continue_button.hide()
+        self.exit_button.hide()
+
+        self.setFocus()
+
+        self.game_timer.start(16)
+        self.spawn_timer.start(900)
+
+        self.update()
+
+    def continue_game(self):
+
+        self.game_over = False
+        self.game_result = None
+        self.win_condition = False
+
+        self.cats = []
+
+        self.start_time = time.time() - self.elapsed_time
+
+        self.retry_button.hide()
+        self.continue_button.hide()
+        self.exit_button.hide()
+
+        self.setFocus()
+
+        self.game_timer.start(16)
+        self.spawn_timer.start(900)
+
+        self.update()
 
     def update_game(self):
 
@@ -158,9 +259,9 @@ class CatchMeow(QWidget):
                     self.end_game("lose")
                     break
 
-                # condition to win
+                #condition to win
 
-                elif self.score >= 100:
+                elif self.score >= 100 and self.win_condition:
                     self.end_game("win")
                     break
 
@@ -211,7 +312,7 @@ class CatchMeow(QWidget):
         #stats heading
 
         painter.setPen(QColor("#30251D"))
-        painter.drawText(left_x, 190, "YOUR STATISTICS")
+        painter.drawText(left_x, 190, "ur stats")
 
         # elasped time
 
@@ -229,7 +330,7 @@ class CatchMeow(QWidget):
 
         # cookie rating
 
-        painter.drawText(left_x, 350, "COOKIE RATING")
+        painter.drawText(left_x, 350, "rating")
 
         # cokie slots
 
