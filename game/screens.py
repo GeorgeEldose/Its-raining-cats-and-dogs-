@@ -46,6 +46,7 @@ class MainMenu(QWidget):
         self.hide()
 
         self.game = CatchMeow()
+        self.game.main_menu = self
         self.game.show()
 
     def paintEvent(self, event):

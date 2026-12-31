@@ -4,9 +4,9 @@ import time
 
 from pathlib import Path
 
-from PyQt6.QtWidgets import QApplication, QWidget, QPushButton
+from PyQt6.QtWidgets import QApplication, QWidget, QPushButton, QFrame, QVBoxLayout, QLabel
 from PyQt6.QtCore import Qt, QTimer, QRectF, QUrl
-from PyQt6.QtGui import QPainter, QColor, QPixmap
+from PyQt6.QtGui import QPainter, QColor, QPixmap, QShortcut, QKeySequence
 from PyQt6.QtMultimedia import QAudioOutput, QMediaPlayer
 
 
@@ -100,6 +100,8 @@ class CatchMeow(QWidget):
         self.game_over = False
         self.game_result = None
         self.win_condition = True
+        self.paused = False
+        self.main_menu = None
 
         #buttonss
 
@@ -141,6 +143,56 @@ class CatchMeow(QWidget):
         self.continue_button.setStyleSheet(button_style)
         self.exit_button.setStyleSheet(button_style)
 
+        #pausepanel
+
+        panel_width = 260
+        panel_height = 230
+
+        panel_x = (self.width() - panel_width) // 2
+        panel_y = (self.height() - panel_height) // 2
+
+        self.pause_panel = QFrame(self)
+        self.pause_panel.setObjectName("pause_panel")
+        self.pause_panel.setGeometry(
+            panel_x, panel_y, panel_width, panel_height
+        ) 
+
+        self.pause_panel.setStyleSheet("""
+            QFrame#pause_panel {
+                background-color: #8B5E3C;
+                border: 1px solid black;
+            }
+        """)
+
+        pause_layout = QVBoxLayout(self.pause_panel)
+        pause_layout.setContentsMargins(25, 20, 25, 20)
+        pause_layout.setSpacing(12)
+
+        self.pause_title = QLabel("Paused", self.pause_panel)
+        self.pause_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        pause_layout.addWidget(self.pause_title)
+
+        self.pause_continue_button = QPushButton("continue")
+        self.pause_continue_button.clicked.connect(self.resume_game)
+        pause_layout.addWidget(self.pause_continue_button)
+
+        self.return_button = QPushButton("return")
+        self.return_button.clicked.connect(self.return_to_menu)
+        pause_layout.addWidget(self.return_button)
+
+        self.pause_exit_button = QPushButton("exit")
+        self.pause_exit_button.clicked.connect(QApplication.quit)
+        pause_layout.addWidget(self.pause_exit_button)
+
+        self.pause_panel.hide()
+
+        #press esc to open pause thingy
+
+        self.pause_shortcut = QShortcut(QKeySequence(Qt.Key.Key_Escape), self)
+        self.pause_shortcut.setContext(Qt.ShortcutContext.WindowShortcut)
+        self.pause_shortcut.activated.connect(self.toggle_pause)
+
         # update timer
 
         self.game_timer = QTimer(self)
@@ -152,6 +204,60 @@ class CatchMeow(QWidget):
         self.spawn_timer = QTimer(self)
         self.spawn_timer.timeout.connect(self.spawn_cat)
         self.spawn_timer.start(900)
+
+    def toggle_pause(self):
+
+        if self.game_over:
+            return
+
+        if self.paused:
+            self.resume_game()
+        else:
+            self.pause_game()
+
+    def pause_game(self):
+
+        if self.game_over:
+            return
+
+        self.paused = True
+
+        self.game_timer.stop()
+        self.spawn_timer.stop()
+
+        self.pause_panel.show()
+        self.pause_panel.raise_()
+
+    def resume_game(self):
+
+        if not self.paused:
+            return
+
+        self.paused = False
+
+        self.pause_panel.hide()
+
+        self.setFocus()
+
+        self.game_timer.start(16)
+        self.spawn_timer.start(900)
+
+    def return_to_menu(self):
+
+        self.game_timer.stop()
+        self.spawn_timer.stop()
+
+        self.pause_panel.hide()
+        self.paused = False
+
+        menu = self.main_menu
+        self.main_menu = None
+
+        self.hide()
+
+        if menu is not None:
+            menu.game = None
+            menu.show()
 
     def sound_state_changes(self, sound, index, state):
 
