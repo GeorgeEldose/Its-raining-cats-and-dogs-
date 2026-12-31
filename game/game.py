@@ -5,8 +5,9 @@ import time
 from pathlib import Path
 
 from PyQt6.QtWidgets import QApplication, QWidget, QPushButton
-from PyQt6.QtCore import Qt, QTimer, QRectF
+from PyQt6.QtCore import Qt, QTimer, QRectF, QUrl
 from PyQt6.QtGui import QPainter, QColor, QPixmap
+from PyQt6.QtMultimedia import QAudioOutput, QMediaPlayer
 
 
 class CatchMeow(QWidget):
@@ -33,6 +34,23 @@ class CatchMeow(QWidget):
         # load images
 
         assets = Path(__file__).resolve().parent.parent / "assets"
+
+        #sounds
+
+        self.sounds = {}
+        self.sound_output = {}
+
+        for sound in ["meow", "dogbark", "Victorysound", "losesfx1", "losesfx2", "losesfx3"]:
+
+            audio = QAudioOutput(self)
+            audio.setVolume(0.7)
+
+            player = QMediaPlayer(self)
+            player.setAudioOutput(audio)
+            player.setSource(QUrl.fromLocalFile(str(assets / f"{sound}.mp3")))
+
+            self.sounds[sound] = player
+            self.sound_output[sound] = audio
 
         self.player_image = QPixmap(str(assets / "jeffrey.png"))
         self.cat_image = QPixmap(str(assets / "cat.png"))
@@ -120,6 +138,14 @@ class CatchMeow(QWidget):
         self.spawn_timer.timeout.connect(self.spawn_cat)
         self.spawn_timer.start(900)
 
+    def play_sound(self, sound):
+
+        player = self.sounds[sound]
+
+        player.stop()
+        player.setPosition(0)
+        player.play()
+
     def spawn_cat(self):
 
         # the big question.. cats or dogs...
@@ -140,6 +166,12 @@ class CatchMeow(QWidget):
 
         self.game_over = True
         self.game_result = result
+
+        if result == "win":
+            self.play_sound("Victorysound")
+        else:
+            lose_sound = random.choice(["losesfx1", "losesfx2", "losesfx3"])
+            self.play_sound(lose_sound)
 
         self.elapsed_time = time.time() - self.start_time
 
@@ -248,10 +280,12 @@ class CatchMeow(QWidget):
                 if cat[5] == "cat":
                     self.score += 1
                     self.cats_caught += 1
+                    self.play_sound("meow")
 
                 elif cat[5] == "dog":
                     self.score -= 10
                     self.dogs_caught += 1
+                    self.play_sound("dogbark")
 
                 # condition to lose
 
