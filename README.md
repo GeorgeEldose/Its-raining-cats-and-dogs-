@@ -18,7 +18,7 @@
 
 ## Downloading and playing 
 
-* You should head to: https://github.com/GeorgeEldose/Its-raining-cats-and-dogs-/releases/tag/v1.0.0 and then download the ItsRainingCatsAndDogs.exe
+* You should head to: https://github.com/GeorgeEldose/Its-raining-cats-and-dogs-/releases/tag/v1.1.0 and then download the ItsRainingCatsAndDogs.exe
 * After it finishes installing, if you're on windows all you have to do is click on it and it will run
 * And to run it on linux you have to install Wine (to run .exe on linux) if you haven't already
 
